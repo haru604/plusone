@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>コレクション管理</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="コレクション">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0a0f">
+<link id="pwa-icon" rel="apple-touch-icon" href="">
+<style>
+:root{
+  --bg0:#0a0a0f;--bg1:#13131e;--bg2:#1a1a2a;--bg3:#222236;
+  --border:#2e2e48;--accent:#8b5cf6;--accent2:#a78bfa;
+  --gold:#f59e0b;--silver:#94a3b8;--bronze:#cd7f32;
+  --ok:#22c55e;--danger:#ef4444;--warn:#f59e0b;
+  --text:#eeeef4;--text2:#8b8ba8;--text3:#4a4a68;
+  --tab-h:62px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overflow:hidden;background:var(--bg0);color:var(--text);font-family:'Hiragino Sans','Noto Sans JP',sans-serif;font-size:15px;}
+#app{display:flex;flex-direction:column;height:100%;}
+.header{background:linear-gradient(135deg,#1a0a3e,#0a0a1e);border-bottom:1px solid var(--border);height:54px;display:flex;align-items:center;padding:0 16px;flex-shrink:0;gap:10px;}
+.header-icon{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;}
+.header-title{font-size:17px;font-weight:800;background:linear-gradient(90deg,#a78bfa,#c4b5fd);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.header-sub{font-size:11px;color:var(--text2);margin-left:auto;}
+.content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(var(--tab-h)+8px);}
+.tab-bar{position:fixed;bottom:0;left:0;right:0;height:var(--tab-h);background:#13131e;border-top:1px solid var(--border);display:flex;z-index:100;}
+.tab-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:none;background:none;color:var(--text3);font-size:10px;cursor:pointer;transition:color .15s;}
+.tab-btn.active{color:var(--accent2);}
+.tab-btn svg{width:22px;height:22px;}
+.page{display:none;padding:12px 14px;}
+.page.active{display:block;}
+
+/* card */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px;}
+.card-title{font-size:11px;font-weight:700;color:var(--text2);letter-spacing:.09em;text-transform:uppercase;margin-bottom:12px;}
+
+/* date nav */
+.date-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;background:rgba(139,92,246,.1);border:1px solid rgba(139,92,246,.3);border-radius:12px;padding:10px 14px;}
+.date-nav-side{background:none;border:1px solid rgba(139,92,246,.35);color:var(--accent2);width:34px;height:34px;border-radius:8px;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;}
+.date-nav-center{text-align:center;cursor:pointer;flex:1;margin:0 8px;}
+.date-nav-main{font-size:14px;font-weight:700;color:var(--text);}
+.date-nav-sub{font-size:10px;color:var(--text2);margin-top:2px;}
+
+/* date calendar modal */
+.dcal-bg{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:400;display:flex;align-items:center;justify-content:center;}
+.dcal{background:#1e1e32;border-radius:16px;padding:18px 14px;width:calc(100% - 32px);max-width:340px;}
+.dcal-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.dcal-nav{background:none;border:1px solid var(--border);color:var(--text2);width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:16px;}
+.dcal-ml{font-size:15px;font-weight:700;}
+.dcal-dows{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin:8px 0 4px;}
+.dcal-dow{text-align:center;font-size:11px;color:var(--text3);padding:3px 0;font-weight:600;}
+.dcal-days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;}
+.dcal-day{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:8px;font-size:13px;cursor:pointer;color:var(--text);}
+.dcal-day.other{color:var(--text3);}
+.dcal-day.sel{background:linear-gradient(135deg,var(--accent),#6d28d9);color:#fff;font-weight:700;}
+.dcal-day.tod{border:1px solid var(--accent);}
+.dcal-close{width:100%;margin-top:12px;padding:11px;border-radius:10px;border:none;background:var(--bg3);color:var(--text);font-size:14px;font-weight:700;cursor:pointer;}
+
+/* input */
+.inp-select{width:100%;padding:11px 14px;border-radius:10px;background:var(--bg3);border:1px solid var(--border);color:var(--text);font-size:14px;margin-bottom:12px;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238b8ba8' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px;}
+.inp-select:focus{outline:none;border-color:var(--accent);}
+.amount-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);}
+.amount-row:last-child{border-bottom:none;}
+.amount-name{font-size:14px;font-weight:600;}
+.amount-right{display:flex;align-items:center;gap:8px;}
+.amount-input{width:110px;padding:9px 12px;border-radius:9px;background:var(--bg3);border:1px solid var(--border);color:var(--text);font-size:15px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;}
+.amount-input:focus{outline:none;border-color:var(--accent);}
+.yen{font-size:13px;color:var(--text2);}
+.save-btn-wrap{position:fixed;bottom:var(--tab-h);left:0;right:0;padding:10px 14px;background:var(--bg0);border-top:1px solid var(--border);z-index:99;}
+.save-btn{width:100%;background:linear-gradient(135deg,var(--accent),#6d28d9);color:#fff;border:none;border-radius:11px;height:50px;font-size:16px;font-weight:800;cursor:pointer;box-shadow:0 4px 16px rgba(139,92,246,.3);}
+.save-btn:active{filter:brightness(.85);}
+.prev-val{font-size:11px;color:var(--text3);margin-top:2px;}
+
+/* ranking */
+.rank-section-title{font-size:13px;font-weight:800;color:var(--accent2);padding:4px 0 8px;display:flex;align-items:center;gap:6px;}
+.rank-row{display:flex;align-items:center;padding:10px 12px;border-radius:10px;margin-bottom:6px;background:rgba(10,10,20,.5);border:1px solid var(--border);gap:8px;}
+.rank-num{width:24px;font-size:12px;color:var(--text2);text-align:center;font-weight:700;flex-shrink:0;}
+.rank-name{font-size:14px;font-weight:700;flex:1;}
+.rank-amt{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--text);}
+.rank-diff{font-size:11px;font-weight:700;padding:2px 7px;border-radius:20px;flex-shrink:0;}
+.diff-pos{background:rgba(34,197,94,.15);color:var(--ok);}
+.diff-neg{background:rgba(239,68,68,.15);color:var(--danger);}
+.diff-zero{background:rgba(255,255,255,.06);color:var(--text3);}
+.medal-1{color:#f59e0b;}
+.medal-2{color:#94a3b8;}
+.medal-3{color:#cd7f32;}
+.bar-wrap{height:4px;background:var(--bg3);border-radius:4px;margin-top:4px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent),var(--accent2));}
+
+/* LINE */
+.line-preview{width:100%;min-height:320px;background:var(--bg1);border:1px solid var(--border);border-radius:12px;color:var(--text);font-size:12px;padding:14px;resize:vertical;font-family:monospace;line-height:1.8;}
+.copy-btn{width:100%;padding:14px;border-radius:12px;border:none;cursor:pointer;font-size:15px;font-weight:800;color:#fff;transition:background .3s;}
+.copy-btn.idle{background:linear-gradient(135deg,#06c755,#05a047);}
+.copy-btn.done{background:linear-gradient(135deg,#0891b2,#0e7490);}
+
+/* settings */
+.set-section{font-size:11px;font-weight:700;color:var(--accent2);letter-spacing:.08em;padding:12px 0 6px;}
+.set-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--border);}
+.set-row:last-child{border-bottom:none;}
+.set-name-input{flex:1;padding:8px 10px;border-radius:8px;background:var(--bg3);border:1px solid var(--border);color:var(--text);font-size:14px;}
+.set-name-input:focus{outline:none;border-color:var(--accent);}
+.set-del-btn{background:none;border:none;color:var(--danger);font-size:18px;cursor:pointer;padding:0 4px;flex-shrink:0;}
+.set-add-btn{width:100%;padding:11px;border-radius:10px;border:1px dashed var(--border);background:none;color:var(--text2);font-size:13px;cursor:pointer;margin-top:6px;}
+.set-save-btn{width:100%;padding:13px;border-radius:11px;border:none;background:linear-gradient(135deg,var(--accent),#6d28d9);color:#fff;font-size:15px;font-weight:800;cursor:pointer;margin-top:4px;}
+
+/* toast */
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);padding:12px 22px;border-radius:30px;font-size:14px;font-weight:700;color:#fff;z-index:999;pointer-events:none;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.4);}
+
+/* empty */
+.empty-msg{text-align:center;color:var(--text3);font-size:14px;padding:28px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <div class="header-icon">🛍️</div>
+    <span class="header-title">+ワンコレクション</span>
+    <span class="header-sub" id="hdr-sub"></span>
+  </div>
+  <div class="content" id="content">
+    <div class="page active" id="page-input"></div>
+    <div class="page" id="page-ranking"></div>
+    <div class="page" id="page-line"></div>
+    <div class="page" id="page-settings"></div>
+  </div>
+  <div class="tab-bar">
+    <button class="tab-btn active" data-tab="input" onclick="switchTab('input')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+      入力
+    </button>
+    <button class="tab-btn" data-tab="ranking" onclick="switchTab('ranking')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+      ランキング
+    </button>
+    <button class="tab-btn" data-tab="line" onclick="switchTab('line')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5C21 16.75 16.25 21 12 21c-1.5 0-3.5-.5-5-1.5L3 21l1.5-4C3.5 15.5 3 13.5 3 11.5 3 6.25 7.75 2 12 2s9 4.25 9 9.5z"/></svg>
+      LINE
+    </button>
+    <button class="tab-btn" data-tab="settings" onclick="switchTab('settings')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      設定
+    </button>
+  </div>
+</div>
+
+<script>
+// ══ PWA ══
+(function(){
+  function genIcon(sz){
+    try{
+      const c=document.createElement('canvas');c.width=sz;c.height=sz;
+      const ctx=c.getContext('2d');
+      const g=ctx.createLinearGradient(0,0,sz,sz);
+      g.addColorStop(0,'#4c1d95');g.addColorStop(1,'#1a0a3e');
+      const r=sz*.22;
+      ctx.fillStyle=g;
+      ctx.beginPath();ctx.moveTo(r,0);ctx.lineTo(sz-r,0);ctx.quadraticCurveTo(sz,0,sz,r);
+      ctx.lineTo(sz,sz-r);ctx.quadraticCurveTo(sz,sz,sz-r,sz);
+      ctx.lineTo(r,sz);ctx.quadraticCurveTo(0,sz,0,sz-r);
+      ctx.lineTo(0,r);ctx.quadraticCurveTo(0,0,r,0);ctx.closePath();ctx.fill();
+      ctx.font=`bold ${sz*.38}px Arial`;ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillStyle='#c4b5fd';ctx.fillText('🛍',sz/2,sz/2);
+      return c.toDataURL('image/png');
+    }catch(e){return '';}
+  }
+  const i192=genIcon(192),i512=genIcon(512);
+  try{
+    const m={name:'+ワンコレクション',short_name:'コレクション',start_url:'.',display:'standalone',background_color:'#0a0a0f',theme_color:'#0a0a0f',icons:[{src:i192,sizes:'192x192',type:'image/png'},{src:i512,sizes:'512x512',type:'image/png'}].filter(x=>x.src)};
+    const bl=new Blob([JSON.stringify(m)],{type:'application/json'});
+    const lnk=document.createElement('link');lnk.rel='manifest';lnk.href=URL.createObjectURL(bl);document.head.appendChild(lnk);
+    if(i192) document.getElementById('pwa-icon').href=i192;
+  }catch(e){}
+  if('serviceWorker' in navigator){
+    const sw=`const C='col-sw-v1';self.addEventListener('install',e=>{self.skipWaiting();});self.addEventListener('activate',e=>{self.clients.claim();});self.addEventListener('fetch',e=>{e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(nr=>{return caches.open(C).then(cache=>{try{cache.put(e.request,nr.clone());}catch(x){}return nr;});}).catch(()=>r)));});`;
+    try{navigator.serviceWorker.register(URL.createObjectURL(new Blob([sw],{type:'application/javascript'}))).catch(()=>{});}catch(e){}
+  }
+})();
+
+// ══ STORAGE ══
+const SK_DATA='collection_data_v1';
+const SK_SETTINGS='collection_settings_v1';
+
+const DEFAULT_MEMBERS=["倉谷","藤生","飯島","星野","ヒガ","工藤","青木"];
+const DEFAULT_ITEMS=["ノートン","充電器","コーティング"];
+
+function loadSettings(){
+  try{return JSON.parse(localStorage.getItem(SK_SETTINGS)||'null')||{members:[...DEFAULT_MEMBERS],items:[...DEFAULT_ITEMS]};}
+  catch{return{members:[...DEFAULT_MEMBERS],items:[...DEFAULT_ITEMS]};}
+}
+function saveSettings(s){localStorage.setItem(SK_SETTINGS,JSON.stringify(s));}
+function loadData(){try{return JSON.parse(localStorage.getItem(SK_DATA)||'{}')}catch{return {};}}
+function saveData(d){localStorage.setItem(SK_DATA,JSON.stringify(d));}
+
+// データ構造: data[dateStr][member][item] = 金額(number)
+// 各日付ごとに「その日時点での累計金額」を保存
+// 集計時は各メンバーの最新入力日の値を使う
+
+function todayStr(){
+  const d=new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function dateToDisplay(ds){
+  const d=new Date(ds+'T00:00:00');
+  const dows=['日','月','火','水','木','金','土'];
+  return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日（${dows[d.getDay()]}）`;
+}
+function prevDate(ds){const d=new Date(ds+'T00:00:00');d.setDate(d.getDate()-1);return fmtDate(d);}
+function nextDate(ds){const d=new Date(ds+'T00:00:00');d.setDate(d.getDate()+1);return fmtDate(d);}
+function fmtDate(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+
+// メンバーの最新入力日のデータを取得（指定日以前）
+function getLatestData(data, member, beforeDate){
+  const keys=Object.keys(data).filter(k=>k<=beforeDate&&data[k][member]).sort();
+  if(!keys.length) return null;
+  const latestKey=keys[keys.length-1];
+  return {date:latestKey, values:data[latestKey][member]||{}};
+}
+
+// 前回入力日（最新より1つ前）のデータを取得
+function getPrevData(data, member, beforeDate){
+  const keys=Object.keys(data).filter(k=>k<=beforeDate&&data[k][member]).sort();
+  if(keys.length<2) return null;
+  const prevKey=keys[keys.length-2];
+  return {date:prevKey, values:data[prevKey][member]||{}};
+}
+
+function fmt(n){return Number(n||0).toLocaleString();}
+function diffLabel(cur,prev){
+  const d=cur-prev;
+  if(d===0) return {text:'±0円',cls:'diff-zero'};
+  return d>0?{text:`+${fmt(d)}円`,cls:'diff-pos'}:{text:`${fmt(d)}円`,cls:'diff-neg'};
+}
+
+// ══ STATE ══
+const now=new Date();
+let currentTab='input';
+let inputDate=todayStr();
+let rankDate=todayStr();
+let lineDate=todayStr();
+let dcalTarget=null; // 'input'|'ranking'|'line'
+let dcalYear=now.getFullYear(),dcalMonth=now.getMonth();
+let copyDone=false;
+let inputMember='';
+let inputAmounts={};
+
+// ══ TAB ══
+function switchTab(tab){
+  currentTab=tab;
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===`page-${tab}`));
+  document.getElementById('content').scrollTop=0;
+  const saveBtn=document.getElementById('fixed-save');
+  if(saveBtn) saveBtn.style.display=tab==='input'?'block':'none';
+  ({input:renderInput,ranking:renderRanking,line:renderLine,settings:renderSettings})[tab]?.();
+  updateHeader();
+}
+function updateHeader(){
+  document.getElementById('hdr-sub').textContent=`${now.getFullYear()}年${now.getMonth()+1}月`;
+}
+
+// ══ CALENDAR ══
+const MONTHS_JP=["1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"];
+const DOWS=['日','月','火','水','木','金','土'];
+
+function openDCal(target){
+  dcalTarget=target;
+  const ds=target==='input'?inputDate:target==='ranking'?rankDate:lineDate;
+  const[y,m]=ds.split('-').map(Number);
+  dcalYear=y;dcalMonth=m-1;
+  renderDCal();
+}
+function closeDCal(){const el=document.getElementById('dcal-overlay');if(el)el.remove();}
+function renderDCal(){
+  closeDCal();
+  const curDs=dcalTarget==='input'?inputDate:dcalTarget==='ranking'?rankDate:lineDate;
+  const today=todayStr();
+  const firstDay=new Date(dcalYear,dcalMonth,1).getDay();
+  const days=new Date(dcalYear,dcalMonth+1,0).getDate();
+  const prevDays=new Date(dcalYear,dcalMonth,0).getDate();
+  let cells='';
+  for(let i=firstDay-1;i>=0;i--) cells+=`<div class="dcal-day other">${prevDays-i}</div>`;
+  for(let d=1;d<=days;d++){
+    const dk=`${dcalYear}-${String(dcalMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const isSel=dk===curDs,isToday=dk===today;
+    cells+=`<div class="dcal-day${isSel?' sel':''}${isToday&&!isSel?' tod':''}" onclick="selectDCal('${dk}')">${d}</div>`;
+  }
+  const total=Math.ceil((firstDay+days)/7)*7;
+  for(let i=1;i<=total-firstDay-days;i++) cells+=`<div class="dcal-day other">${i}</div>`;
+  const el=document.createElement('div');
+  el.id='dcal-overlay';el.className='dcal-bg';
+  el.innerHTML=`<div class="dcal">
+    <div class="dcal-hd">
+      <button class="dcal-nav" onclick="dcalMonth--;if(dcalMonth<0){dcalMonth=11;dcalYear--;}renderDCal()">‹</button>
+      <span class="dcal-ml">${dcalYear}年 ${MONTHS_JP[dcalMonth]}</span>
+      <button class="dcal-nav" onclick="dcalMonth++;if(dcalMonth>11){dcalMonth=0;dcalYear++;}renderDCal()">›</button>
+    </div>
+    <div class="dcal-dows">${DOWS.map(d=>`<div class="dcal-dow">${d}</div>`).join('')}</div>
+    <div class="dcal-days">${cells}</div>
+    <button class="dcal-close" onclick="closeDCal()">閉じる</button>
+  </div>`;
+  document.body.appendChild(el);
+}
+function selectDCal(dk){
+  if(dcalTarget==='input'){inputDate=dk;closeDCal();renderInput();}
+  else if(dcalTarget==='ranking'){rankDate=dk;closeDCal();renderRanking();}
+  else if(dcalTarget==='line'){lineDate=dk;closeDCal();renderLine();}
+}
+
+// ══ INPUT ══
+function renderInput(){
+  const s=loadSettings();
+  const data=loadData();
+  if(!inputMember||!s.members.includes(inputMember)) inputMember=s.members[0]||'';
+
+  // 選択日または最新データを初期値として読み込み
+  const latest=getLatestData(data,inputMember,inputDate);
+  const curVals=latest?latest.values:{};
+
+  // inputAmountsを初期化（既存値がなければ0）
+  const amounts={};
+  s.items.forEach(item=>{ amounts[item]=curVals[item]||0; });
+
+  const isToday=inputDate===todayStr();
+  const amountRows=s.items.map(item=>{
+    const v=amounts[item];
+    // 前回値
+    const prev=getPrevData(data,inputMember,inputDate);
+    const prevVal=prev?prev.values[item]||0:null;
+    return `<div class="amount-row">
+      <div>
+        <div class="amount-name">${item}</div>
+        ${prevVal!==null?`<div class="prev-val">前回 ${fmt(prevVal)}円</div>`:''}
+      </div>
+      <div class="amount-right">
+        <input type="number" class="amount-input" id="amt-${item}" value="${v}" min="0" inputmode="numeric" placeholder="0">
+        <span class="yen">円</span>
+      </div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('page-input').innerHTML=`
+    <div class="date-nav">
+      <button class="date-nav-side" onclick="inputDate=prevDate(inputDate);renderInput()">‹</button>
+      <div class="date-nav-center" onclick="openDCal('input')">
+        <div class="date-nav-main">${dateToDisplay(inputDate)}</div>
+        <div class="date-nav-sub">${isToday?'今日':'タップで日付変更'}</div>
+      </div>
+      <button class="date-nav-side" onclick="inputDate=nextDate(inputDate);renderInput()">›</button>
+    </div>
+    <div class="card">
+      <div class="card-title">👤 スタッフ選択</div>
+      <select class="inp-select" id="inp-member" onchange="inputMember=this.value;renderInput()">
+        ${s.members.map(m=>`<option value="${m}" ${m===inputMember?'selected':''}>${m}</option>`).join('')}
+      </select>
+    </div>
+    <div class="card">
+      <div class="card-title">💰 金額入力（今日までの累計）</div>
+      ${amountRows}
+    </div>
+    <div style="height:160px"></div>`;
+
+  // 固定保存ボタン
+  let btn=document.getElementById('fixed-save');
+  if(!btn){
+    btn=document.createElement('div');
+    btn.id='fixed-save';
+    btn.className='save-btn-wrap';
+    btn.innerHTML='<button class="save-btn" onclick="saveInput()">✅ 保存</button>';
+    document.body.appendChild(btn);
+  }
+  btn.style.display='block';
+}
+
+function saveInput(){
+  const s=loadSettings();
+  const data=loadData();
+  if(!data[inputDate]) data[inputDate]={};
+  if(!data[inputDate][inputMember]) data[inputDate][inputMember]={};
+  s.items.forEach(item=>{
+    const el=document.getElementById(`amt-${item}`);
+    if(el) data[inputDate][inputMember][item]=Math.max(0,parseFloat(el.value)||0);
+  });
+  saveData(data);
+  showToast(`${inputMember} の実績を保存しました ✓`,'#8b5cf6');
+  renderInput();
+}
+
+// ══ RANKING ══
+function buildRankingData(date){
+  const s=loadSettings();
+  const data=loadData();
+  const result=s.members.map(member=>{
+    const latest=getLatestData(data,member,date);
+    const prev=latest?getPrevData(data,member,date):null;
+    const curVals=latest?latest.values:{};
+    const prevVals=prev?prev.values:{};
+    const itemAmounts={};
+    let total=0,prevTotal=0;
+    s.items.forEach(item=>{
+      const cur=curVals[item]||0;
+      const p=prevVals[item]||0;
+      itemAmounts[item]={cur,prev:p};
+      total+=cur;
+      prevTotal+=p;
+    });
+    return {member,itemAmounts,total,prevTotal,lastDate:latest?.date};
+  });
+  return {members:result,items:s.items};
+}
+
+function renderRanking(){
+  const s=loadSettings();
+  const {members,items}=buildRankingData(rankDate);
+  const isToday=rankDate===todayStr();
+
+  // 各項目別ランキング
+  const itemSections=items.map(item=>{
+    const sorted=[...members].sort((a,b)=>b.itemAmounts[item].cur-a.itemAmounts[item].cur);
+    const maxAmt=Math.max(...sorted.map(m=>m.itemAmounts[item].cur),1);
+    const rows=sorted.map((m,i)=>{
+      const cur=m.itemAmounts[item].cur;
+      const prev=m.itemAmounts[item].prev;
+      const dl=diffLabel(cur,prev);
+      const rankIcon=i===0?'🥇':i===1?'🥈':i===2?'🥉':`${i+1}`;
+      const pct=Math.round(cur/maxAmt*100);
+      return `<div class="rank-row">
+        <span class="rank-num">${rankIcon}</span>
+        <div style="flex:1">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <span class="rank-name">${m.member}</span>
+            <div style="display:flex;align-items:center;gap:6px">
+              <span class="rank-diff ${dl.cls}">${dl.text}</span>
+              <span class="rank-amt">${fmt(cur)}円</span>
+            </div>
+          </div>
+          ${cur>0?`<div class="bar-wrap"><div class="bar-fill" style="width:${pct}%"></div></div>`:''}
+        </div>
+      </div>`;
+    }).join('');
+    return `<div class="rank-section-title">🛍️ ${item}</div><div class="card">${rows}</div>`;
+  }).join('');
+
+  // 総額ランキング
+  const totalSorted=[...members].sort((a,b)=>b.total-a.total);
+  const maxTotal=Math.max(...totalSorted.map(m=>m.total),1);
+  const totalRows=totalSorted.map((m,i)=>{
+    const dl=diffLabel(m.total,m.prevTotal);
+    const rankIcon=i===0?'🥇':i===1?'🥈':i===2?'🥉':`${i+1}`;
+    const pct=Math.round(m.total/maxTotal*100);
+    return `<div class="rank-row">
+      <span class="rank-num">${rankIcon}</span>
+      <div style="flex:1">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <span class="rank-name">${m.member}</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="rank-diff ${dl.cls}">${dl.text}</span>
+            <span class="rank-amt" style="color:#a78bfa">${fmt(m.total)}円</span>
+          </div>
+        </div>
+        ${m.total>0?`<div class="bar-wrap"><div class="bar-fill" style="background:linear-gradient(90deg,#8b5cf6,#c4b5fd);width:${pct}%"></div></div>`:''}
+      </div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('page-ranking').innerHTML=`
+    <div class="date-nav">
+      <button class="date-nav-side" onclick="rankDate=prevDate(rankDate);renderRanking()">‹</button>
+      <div class="date-nav-center" onclick="openDCal('ranking')">
+        <div class="date-nav-main">${dateToDisplay(rankDate)}</div>
+        <div class="date-nav-sub">${isToday?'今日':'タップで日付変更'}</div>
+      </div>
+      <button class="date-nav-side" onclick="rankDate=nextDate(rankDate);renderRanking()">›</button>
+    </div>
+    ${itemSections}
+    <div class="rank-section-title">🏆 総合売上ランキング</div>
+    <div class="card">${totalRows}</div>
+    <div style="height:80px"></div>`;
+}
+
+// ══ LINE ══
+function buildLineText(date){
+  const {members,items}=buildRankingData(date);
+  const d=new Date(date+'T00:00:00');
+  const ds=`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;
+
+  // AIコメント生成（ローカルロジック）
+  const totalSorted=[...members].sort((a,b)=>b.total-a.total);
+  const top=totalSorted[0];
+  const second=totalSorted[1];
+  const teamTotal=members.reduce((s,m)=>s+m.total,0);
+  const teamPrevTotal=members.reduce((s,m)=>s+m.prevTotal,0);
+  const teamDiff=teamTotal-teamPrevTotal;
+
+  // 項目別トップ
+  const itemTops=items.map(item=>{
+    const sorted=[...members].sort((a,b)=>b.itemAmounts[item].cur-a.itemAmounts[item].cur);
+    return {item,top:sorted[0]};
+  });
+
+  let aiComment='';
+  if(teamTotal===0){
+    aiComment='まだデータが入力されていません。実績を入力してスタートしましょう！';
+  } else {
+    const lines=[];
+    if(top&&top.total>0){
+      const topDiff=top.total-top.prevTotal;
+      if(topDiff>0) lines.push(`総合1位の${top.member}さんは前回比+${fmt(topDiff)}円と好調です！この調子でチームを引っ張っていきましょう💪`);
+      else lines.push(`総合1位は${top.member}さん（${fmt(top.total)}円）。引き続きトップを維持してください！`);
+    }
+    if(second&&second.total>0&&top&&top.total-second.total<20000){
+      lines.push(`2位の${second.member}さんは${fmt(top.total-second.total)}円差の接戦！逆転のチャンスあり🔥`);
+    }
+    if(teamDiff>0) lines.push(`チーム全体では前回比+${fmt(teamDiff)}円と成長中です。全員で目標達成を目指しましょう！`);
+    else if(teamDiff<0) lines.push(`チーム全体では前回比${fmt(teamDiff)}円。巻き返しを期待しています！`);
+
+    // 項目別コメント
+    itemTops.forEach(({item,top:iTop})=>{
+      if(iTop&&iTop.itemAmounts[item].cur>0){
+        const diff=iTop.itemAmounts[item].cur-iTop.itemAmounts[item].prev;
+        if(diff>0) lines.push(`${item}部門トップの${iTop.member}さん（${fmt(iTop.itemAmounts[item].cur)}円、+${fmt(diff)}円）の提案手法をぜひチームで共有してください！`);
+      }
+    });
+    aiComment=lines.slice(0,3).join('\n');
+  }
+
+  const separator='━━━━━━━━━━━━━━━━━━━━';
+
+  // 各項目別ランキング
+  const itemBlocks=items.map(item=>{
+    const sorted=[...members].sort((a,b)=>b.itemAmounts[item].cur-a.itemAmounts[item].cur);
+    const rows=sorted.filter(m=>m.itemAmounts[item].cur>0).map((m,i)=>{
+      const medal=i===0?'🥇':i===1?'🥈':i===2?'🥉':`${i+1}位`;
+      const dl=diffLabel(m.itemAmounts[item].cur,m.itemAmounts[item].prev);
+      return `${medal} ${m.member}：${fmt(m.itemAmounts[item].cur)}円（${dl.text}）`;
+    });
+    if(!rows.length) return '';
+    return `【${item}】\n${rows.join('\n')}`;
+  }).filter(Boolean).join('\n\n');
+
+  // 総合ランキング
+  const totalRows=totalSorted.filter(m=>m.total>0).map((m,i)=>{
+    const medal=i===0?'🥇':i===1?'🥈':i===2?'🥉':`${i+1}位`;
+    const dl=diffLabel(m.total,m.prevTotal);
+    return `${medal} ${m.member}：${fmt(m.total)}円（${dl.text}）`;
+  }).join('\n');
+
+  const lines=[
+    `お疲れ様です。先週までのコレクション販売額を共有します。`,
+    ``,
+    `📅 ${ds} 時点`,
+    separator,
+    itemBlocks,
+    separator,
+    `🏆 総合売上ランキング`,
+    totalRows||'（データなし）',
+    ``,
+    `📊 チーム合計：${fmt(teamTotal)}円`,
+    teamPrevTotal>0?`　前回比：${teamDiff>=0?'+':''}${fmt(teamDiff)}円`:'',
+    separator,
+    `💡 AIコメント`,
+    aiComment,
+    separator,
+  ].filter(l=>l!==undefined);
+  return lines.join('\n');
+}
+
+function renderLine(){
+  const isToday=lineDate===todayStr();
+  const text=buildLineText(lineDate);
+  document.getElementById('page-line').innerHTML=`
+    <div class="date-nav">
+      <button class="date-nav-side" onclick="lineDate=prevDate(lineDate);renderLine()">‹</button>
+      <div class="date-nav-center" onclick="openDCal('line')">
+        <div class="date-nav-main">${dateToDisplay(lineDate)}</div>
+        <div class="date-nav-sub">${isToday?'今日':'タップで日付変更'}</div>
+      </div>
+      <button class="date-nav-side" onclick="lineDate=nextDate(lineDate);renderLine()">›</button>
+    </div>
+    <div class="card">
+      <div class="card-title">📋 LINE 共有テキスト</div>
+      <textarea class="line-preview" readonly>${text}</textarea>
+    </div>
+    <button class="copy-btn ${copyDone?'done':'idle'}" onclick="doCopy()">${copyDone?'✅ コピーしました！':'📋 LINEにコピー'}</button>
+    <div style="height:80px"></div>`;
+}
+function doCopy(){
+  const text=buildLineText(lineDate);
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(onCopied).catch(()=>fbCopy(text));
+  else fbCopy(text);
+}
+function fbCopy(text){
+  const ta=document.createElement('textarea');ta.value=text;ta.style.cssText='position:fixed;opacity:0;top:0;left:0';
+  document.body.appendChild(ta);ta.focus();ta.select();
+  try{document.execCommand('copy');onCopied();}catch{}
+  document.body.removeChild(ta);
+}
+function onCopied(){copyDone=true;renderLine();setTimeout(()=>{copyDone=false;renderLine();},2500);}
+
+// ══ SETTINGS ══
+function renderSettings(){
+  const s=loadSettings();
+  const memberRows=s.members.map((m,i)=>`
+    <div class="set-row">
+      <input type="text" class="set-name-input member-input" value="${m}" placeholder="スタッフ名">
+      <button class="set-del-btn" onclick="delMember(${i})">×</button>
+    </div>`).join('');
+  const itemRows=s.items.map((item,i)=>`
+    <div class="set-row">
+      <input type="text" class="set-name-input item-input" value="${item}" placeholder="項目名">
+      <button class="set-del-btn" onclick="delItem(${i})">×</button>
+    </div>`).join('');
+
+  document.getElementById('page-settings').innerHTML=`
+    <div class="card">
+      <div class="card-title">👤 スタッフ管理</div>
+      <div id="member-list">${memberRows}</div>
+      <button class="set-add-btn" onclick="addMember()">＋ スタッフを追加</button>
+    </div>
+    <div class="card">
+      <div class="card-title">🛍️ 実績項目管理</div>
+      <div id="item-list">${itemRows}</div>
+      <button class="set-add-btn" onclick="addItem()">＋ 項目を追加</button>
+    </div>
+    <button class="set-save-btn" onclick="saveAllSettings()">保存</button>
+    <div style="margin-top:10px">
+      <button class="set-save-btn" style="background:linear-gradient(135deg,#dc2626,#b91c1c)" onclick="resetData()">🗑️ データを全リセット</button>
+    </div>
+    <div style="height:80px"></div>`;
+}
+function addMember(){
+  const s=loadSettings();s.members.push('');saveSettings(s);renderSettings();
+}
+function delMember(i){
+  const s=loadSettings();s.members.splice(i,1);saveSettings(s);renderSettings();
+}
+function addItem(){
+  const s=loadSettings();s.items.push('');saveSettings(s);renderSettings();
+}
+function delItem(i){
+  const s=loadSettings();s.items.splice(i,1);saveSettings(s);renderSettings();
+}
+function saveAllSettings(){
+  const s=loadSettings();
+  // スタッフ：data-type="member"で確実に取得
+  s.members=[];
+  document.querySelectorAll('.member-input').forEach(el=>{
+    const v=el.value.trim();
+    if(v) s.members.push(v);
+  });
+  // 項目：data-type="item"で確実に取得
+  s.items=[];
+  document.querySelectorAll('.item-input').forEach(el=>{
+    const v=el.value.trim();
+    if(v) s.items.push(v);
+  });
+  saveSettings(s);
+  showToast('設定を保存しました ✓','#8b5cf6');
+  renderSettings();
+}
+function resetData(){
+  if(!confirm('全てのデータをリセットしますか？')) return;
+  if(!confirm('本当によろしいですか？')) return;
+  localStorage.removeItem(SK_DATA);
+  showToast('リセットしました','#ef4444');
+  renderSettings();
+}
+
+// ══ TOAST ══
+function showToast(msg,color='#8b5cf6'){
+  const old=document.getElementById('toast-el');if(old)old.remove();
+  const t=document.createElement('div');t.id='toast-el';t.className='toast';
+  t.style.background=color;t.textContent=msg;
+  document.body.appendChild(t);setTimeout(()=>t.remove(),2200);
+}
+
+// ══ INIT ══
+updateHeader();
+renderInput();
+</script>
+</body>
+</html>
